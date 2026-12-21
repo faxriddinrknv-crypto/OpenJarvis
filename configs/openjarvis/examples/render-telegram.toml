@@ -1,0 +1,16 @@
+Ini, TOML
+[engine]
+default = "cloud"
+
+[intelligence]
+default_model = "gemini-3.1-pro-preview"
+preferred_engine = "cloud"
+provider = "google"
+
+[agent]
+default_agent = "simple"
+
+[channel]
+enabled = true
+default_channel = "telegram"
+default_agent = "simple"
