@@ -224,30 +224,32 @@ class TelegramChannel(BaseChannel):
                         return False 
             try:
                 import re
+                import subprocess
                 import tempfile
-                import edge_tts
 
                 spoken = re.sub(r"[*_`#]+", "", content)[:1500].strip()
                 if spoken:
                     with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tf:
                         audio_path = tf.name
                     try:
-                        async def _gen_tts() -> None:
-                            comm = edge_tts.Communicate(spoken, "uz-UZ-SardorNeural")
-                            await comm.save(audio_path)
-
-                        asyncio.run(_gen_tts())
+                        subprocess.run(
+                            ["edge-tts", "--voice", "uz-UZ-SardorNeural", "--text", spoken, "--write-media", audio_path],
+                            check=True,
+                            timeout=30,
+                        )
                         audio_url = f"https://api.telegram.org/bot{self._token}/sendAudio"
                         data = {"chat_id": chat_id, "title": "Jarvis"}
                         if reply_to:
                             data["reply_to_message_id"] = reply_to
                         with open(audio_path, "rb") as af:
-                            httpx.post(audio_url, data=data, files={"audio": ("reply.mp3", af, "audio/mpeg")}, timeout=30.0)
+                            resp_audio = httpx.post(audio_url, data=data, files={"audio": ("reply.mp3", af, "audio/mpeg")}, timeout=30.0)
+                        if resp_audio.status_code >= 300:
+                            logger.warning("Telegram sendAudio failed %d: %s", resp_audio.status_code, resp_audio.text)
                     finally:
                         if os.path.exists(audio_path):
                             os.remove(audio_path)
             except Exception:
-                logger.debug("Telegram TTS audio send failed", exc_info=True)            
+                logger.exception("Telegram TTS audio send failed")           
             self._publish_sent(channel, content, conversation_id)
             return True
         except Exception:
